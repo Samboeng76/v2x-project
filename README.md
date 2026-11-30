@@ -29,6 +29,21 @@ Install dependencies, including the local J2735 package:
 uv sync
 ```
 
+On Windows, a project stored in a OneDrive-synced folder may fail to install
+dependencies with `os error 396` because hardlinks are incompatible with cloud
+files. Install with copies instead:
+
+```sh
+uv sync --link-mode=copy
+```
+
+If an earlier `uv sync` stopped partway through, reinstall to repair any
+incomplete packages:
+
+```sh
+uv sync --reinstall --link-mode=copy
+```
+
 Generate a MAP message:
 
 ```sh
