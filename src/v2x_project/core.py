@@ -193,16 +193,39 @@ def _parse_status(value: Any, path: str = "spat.status") -> int:
 
 
 def _json5_error(text: str, error: Exception) -> str:
-    message = str(error).splitlines()[0] if str(error) else "invalid JSON5 syntax"
-    match = re.search(r"\bnear\s+(\d+)", message)
+    detail = (
+        error.args[0]
+        if error.args and isinstance(error.args[0], str)
+        else "invalid JSON5 syntax"
+    )
+    detail = detail.splitlines()[0] if detail else "invalid JSON5 syntax"
+    match = re.search(r"\bnear\s+(\d+)", detail)
+
+    names = {
+        "JSON5Value": "a JSON5 value",
+        "NumericLiteral": "number",
+        "comma": "a comma",
+    }
+    detail = re.sub(
+        r"b'([^']+)'", lambda found: names.get(found.group(1), found.group(1)), detail
+    )
+    detail = re.sub(
+        r"U\+([0-9a-fA-F]{4,6})",
+        lambda found: repr(chr(int(found.group(1), 16))),
+        detail,
+    )
+    detail = re.sub(r"\s+(?:starting )?near\s+\d+", "", detail)
+    detail = detail[0].lower() + detail[1:] if detail else "invalid JSON5 syntax"
+
     if match:
-        offset = min(int(match.group(1)), len(text))
+        # PyJson5's position is one-based; zero denotes empty input.
+        offset = min(max(int(match.group(1)) - 1, 0), len(text))
         prefix = text[:offset]
         line = prefix.count("\n") + 1
         last_newline = prefix.rfind("\n")
         column = offset - last_newline
-        return f"JSON5 syntax error at line {line}, column {column}: {message}"
-    return f"JSON5 syntax error: {message}"
+        return f"JSON5 syntax error at line {line}, column {column}: {detail}"
+    return f"JSON5 syntax error: {detail}"
 
 
 def load_configuration(path: Path) -> Configuration:

@@ -85,16 +85,30 @@ class ConfigurationTests(unittest.TestCase):
                     validate_configuration(document)
                 self.assertIn(field, str(raised.exception))
 
-    def test_json5_syntax_error_identifies_the_input_file(self) -> None:
+    def test_json5_syntax_error_identifies_file_and_exact_location(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             source = Path(directory) / "invalid.json5"
-            source.write_text("{ intersection: [ }", encoding="utf-8")
-
-            with self.assertRaises(UserInputError) as raised:
-                load_configuration(source)
-
-            self.assertIn(str(source), str(raised.exception))
-            self.assertIn("JSON5 syntax error", str(raised.exception))
+            cases = (
+                ("}", "line 1, column 1", "expected a JSON5 value, found '}'"),
+                ("{", "line 1, column 1", "unclosed object"),
+                (
+                    "{\n  foo: [1,\n  bad: }",
+                    "line 3, column 3",
+                    "expected a JSON5 value, found 'b'",
+                ),
+                ("// comment", "line 1, column 1", "no JSON data found"),
+            )
+            for content, location, description in cases:
+                with self.subTest(content=content):
+                    source.write_text(content, encoding="utf-8")
+                    with self.assertRaises(UserInputError) as raised:
+                        load_configuration(source)
+                    message = str(raised.exception)
+                    self.assertIn(str(source), message)
+                    self.assertIn(f"JSON5 syntax error at {location}", message)
+                    self.assertIn(description, message)
+                    self.assertNotIn("b'JSON5Value'", message)
+                    self.assertNotIn("None,", message)
 
     def test_coordinates_and_elevation_just_outside_limits_are_rejected(self) -> None:
         cases = (

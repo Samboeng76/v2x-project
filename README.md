@@ -13,7 +13,7 @@ Requirements: Python 3.13 or newer and [uv](https://docs.astral.sh/uv/).
 Clone the repository with its J2735 definitions submodule:
 
 ```sh
-git clone --recurse-submodules <repository-url>
+git clone --recurse-submodules https://github.com/Samboeng76/v2x-project.git
 cd v2x-project
 ```
 
